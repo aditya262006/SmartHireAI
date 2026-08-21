@@ -7,16 +7,8 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
-// Local disk storage for now; swap to Cloudinary/S3 storage engine when ready for production.
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadsDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, `${uniqueSuffix}${path.extname(file.originalname)}`);
-  },
-});
+// Store files in memory so they can be processed and uploaded to Cloudinary directly
+const storage = multer.memoryStorage();
 
 const resumeUpload = multer({
   storage,

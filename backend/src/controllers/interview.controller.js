@@ -11,6 +11,10 @@ const {
   computeCommunicationScore,
   computeConfidenceScore,
 } = require('../services/scoring.service');
+const { uploadBufferToCloudinary } = require('../services/cloudinary.service');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 /**
  * POST /interview/generate
@@ -159,13 +163,29 @@ exports.submitResponse = async (req, res) => {
 
     let audioUrl = undefined;
     if (req.file) {
-      audioUrl = `/uploads/${req.file.filename}`;
-      // Transcribe audio using Whisper
+      const fileBuffer = req.file.buffer;
+      
+      // 1. Upload to Cloudinary
+      try {
+        const uploadResult = await uploadBufferToCloudinary(fileBuffer, 'smarthire/audio', 'video');
+        audioUrl = uploadResult.secure_url;
+      } catch (uploadErr) {
+        console.warn('[interview] Cloudinary audio upload failed:', uploadErr.message);
+      }
+
+      // 2. Transcribe audio using Whisper via a temporary file
       if (!transcript) {
+        const tempFilePath = path.join(os.tmpdir(), `audio-${Date.now()}-${Math.round(Math.random() * 1e9)}.webm`);
         try {
-          transcript = await transcribeAudio(req.file.path);
+          fs.writeFileSync(tempFilePath, fileBuffer);
+          transcript = await transcribeAudio(tempFilePath);
         } catch (whisperErr) {
           console.warn('[interview] Whisper transcription failed:', whisperErr.message);
+        } finally {
+          // Always clean up the temporary file
+          if (fs.existsSync(tempFilePath)) {
+            fs.unlinkSync(tempFilePath);
+          }
         }
       }
 

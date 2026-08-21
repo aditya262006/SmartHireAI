@@ -2,6 +2,7 @@ const fs = require('fs');
 const pdfParse = require('pdf-parse');
 const Resume = require('../models/Resume');
 const { parseResume } = require('../services/ai.service');
+const { uploadBufferToCloudinary } = require('../services/cloudinary.service');
 
 exports.uploadResume = async (req, res) => {
   try {
@@ -9,9 +10,19 @@ exports.uploadResume = async (req, res) => {
       return res.status(400).json({ message: 'A PDF file is required (field name: resume)' });
     }
 
-    const fileBuffer = fs.readFileSync(req.file.path);
+    const fileBuffer = req.file.buffer;
     const pdfData = await pdfParse(fileBuffer);
     const rawText = pdfData.text;
+
+    // Upload PDF to Cloudinary
+    let fileUrl = '';
+    try {
+      const uploadResult = await uploadBufferToCloudinary(fileBuffer, 'smarthire/resumes', 'raw');
+      fileUrl = uploadResult.secure_url;
+    } catch (uploadErr) {
+      console.warn('[resume] Cloudinary upload failed:', uploadErr.message);
+      // Fallback to empty string if Cloudinary fails (resume is still parsed)
+    }
 
     let parsedData = { skills: [], experience: [], education: [], technologies: [] };
     let summary = '';
@@ -30,7 +41,7 @@ exports.uploadResume = async (req, res) => {
 
     const resume = await Resume.create({
       userId: req.user.id,
-      fileUrl: `/uploads/${req.file.filename}`,
+      fileUrl: fileUrl,
       rawText,
       parsedData,
       summary,
