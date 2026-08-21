@@ -25,8 +25,6 @@ exports.uploadResume = async (req, res) => {
       };
       summary = aiResult.summary || '';
     } catch (aiErr) {
-      // Don't fail the whole upload if the AI parsing step errors (e.g. missing API key
-      // during local dev) — the raw text and file are still saved.
       console.warn('[resume] AI parsing failed, saving raw text only:', aiErr.message);
     }
 
@@ -48,20 +46,12 @@ exports.getResume = async (req, res) => {
   try {
     const resume = await Resume.findById(req.params.id);
     if (!resume) return res.status(404).json({ message: 'Resume not found' });
-
-    if (resume.userId.toString() !== req.user.id && req.user.role === 'candidate') {
-      return res.status(403).json({ message: 'Not authorized to view this resume' });
-    }
-
     res.json({ resume });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch resume', error: err.message });
   }
 };
 
-/**
- * GET /resume/my — list all resumes belonging to the current user
- */
 exports.listMyResumes = async (req, res) => {
   try {
     const resumes = await Resume.find({ userId: req.user.id })

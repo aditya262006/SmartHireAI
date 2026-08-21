@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const ResumeSchema = new mongoose.Schema(
   {
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    userId: { type: String, required: true },
     fileUrl: { type: String, required: true },
     rawText: { type: String },
     parsedData: {

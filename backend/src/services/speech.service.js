@@ -4,10 +4,13 @@ const fs = require('fs');
 let _client = null;
 function getClient() {
   if (!_client) {
-    if (!process.env.OPENAI_API_KEY) {
-      throw new Error('OPENAI_API_KEY is not set');
+    if (!process.env.GROQ_API_KEY) {
+      throw new Error('GROQ_API_KEY is not set');
     }
-    _client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    _client = new OpenAI({ 
+      apiKey: process.env.GROQ_API_KEY,
+      baseURL: 'https://api.groq.com/openai/v1'
+    });
   }
   return _client;
 }
@@ -20,7 +23,7 @@ async function transcribeAudio(filePath) {
     const fileStream = fs.createReadStream(filePath);
     const response = await getClient().audio.transcriptions.create({
       file: fileStream,
-      model: 'whisper-1',
+      model: 'whisper-large-v3',
     });
     return response.text;
   } catch (error) {
@@ -45,8 +48,8 @@ function analyzeSpeechMetrics(transcript, audioDurationSec) {
     const minutes = audioDurationSec / 60;
     paceWpm = Math.round(wordCount / minutes);
   } else {
-     // default fallback if duration isn't available
-     paceWpm = 130;
+     // No duration data — don't assume any pace
+     paceWpm = 0;
   }
 
   // 2. Filler words detection

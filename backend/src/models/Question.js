@@ -10,6 +10,8 @@ const QuestionSchema = new mongoose.Schema(
       required: true,
     },
     order: { type: Number, required: true },
+    field: { type: String, default: '' }, // e.g. "React", "Python"
+    modelAnswer: { type: String, default: '' }, // The expected correct/ideal answer for grading
   },
   { timestamps: true }
 );

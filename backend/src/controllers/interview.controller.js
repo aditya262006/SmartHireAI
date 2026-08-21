@@ -3,7 +3,6 @@ const Question = require('../models/Question');
 const Response = require('../models/Response');
 const Resume = require('../models/Resume');
 const ScoreReport = require('../models/ScoreReport');
-const InterviewTemplate = require('../models/InterviewTemplate');
 const { generateQuestions, generateFeedback, gradeTranscripts } = require('../services/ai.service');
 const { transcribeAudio, analyzeSpeechMetrics } = require('../services/speech.service');
 const {
@@ -12,91 +11,108 @@ const {
   computeCommunicationScore,
   computeConfidenceScore,
 } = require('../services/scoring.service');
-const { createNotification } = require('./notification.controller');
 
+/**
+ * POST /interview/generate
+ * Supports two modes:
+ *   mode='resume' → requires resumeId, generates questions from parsed resume
+ *   mode='field'  → requires field, generates domain-specific questions
+ */
 exports.generateInterview = async (req, res) => {
   try {
-    const { resumeId, type, difficulty, domain, templateId } = req.body;
-    if (!resumeId || !type) {
-      return res.status(400).json({ message: 'resumeId and type are required' });
+    const { mode, resumeId, field, type, difficulty, domain } = req.body;
+
+    if (!mode || !type) {
+      return res.status(400).json({ message: 'mode and type are required' });
     }
 
-    const resume = await Resume.findById(resumeId);
-    if (!resume) return res.status(404).json({ message: 'Resume not found' });
+    if (mode === 'resume' && !resumeId) {
+      return res.status(400).json({ message: 'resumeId is required for resume-based interviews' });
+    }
 
-    // If a template is provided, use its settings
-    let finalDifficulty = difficulty || 'medium';
-    let finalDomain = domain || 'general';
-    let customQuestions = null;
+    if (mode === 'field' && !field) {
+      return res.status(400).json({ message: 'field is required for field-based interviews' });
+    }
 
-    if (templateId) {
-      const template = await InterviewTemplate.findById(templateId);
-      if (template) {
-        finalDifficulty = template.difficulty;
-        finalDomain = template.domain;
-        if (template.customQuestions && template.customQuestions.length > 0) {
-          customQuestions = template.customQuestions;
-        }
-      }
+    let parsedData = null;
+    let finalDomain = domain || field || 'general';
+    const finalDifficulty = difficulty || 'medium';
+
+    if (mode === 'resume') {
+      const resume = await Resume.findById(resumeId);
+      if (!resume) return res.status(404).json({ message: 'Resume not found' });
+      parsedData = resume.parsedData;
+      finalDomain = domain || 'general';
     }
 
     const session = await InterviewSession.create({
       userId: req.user.id,
-      resumeId,
+      resumeId: mode === 'resume' ? resumeId : undefined,
+      mode,
+      field: mode === 'field' ? field : '',
       type,
       difficulty: finalDifficulty,
       domain: finalDomain,
       status: 'pending',
     });
 
-    let questionDocs;
+    // Generate questions via AI (with model answers)
+    const generated = await generateQuestions({
+      parsedData,
+      type,
+      difficulty: finalDifficulty,
+      domain: finalDomain,
+      field: mode === 'field' ? field : '',
+      mode,
+    });
 
-    if (customQuestions && customQuestions.length > 0) {
-      // Use custom questions from the template
-      questionDocs = await Question.insertMany(
-        customQuestions.map((text, idx) => ({
-          sessionId: session._id,
-          text,
-          type,
-          order: idx + 1,
-        }))
-      );
-    } else {
-      // Generate questions via AI
-      const generated = await generateQuestions({
-        parsedData: resume.parsedData,
-        type,
-        difficulty: finalDifficulty,
-        domain: finalDomain,
-      });
-
-      questionDocs = await Question.insertMany(
-        generated.map((q) => ({ ...q, sessionId: session._id }))
-      );
-    }
+    const questionDocs = await Question.insertMany(
+      generated.map((q) => ({
+        sessionId: session._id,
+        text: q.text,
+        type: q.type,
+        order: q.order,
+        field: q.field || '',
+        modelAnswer: q.modelAnswer || '',
+      }))
+    );
 
     session.questionIds = questionDocs.map((q) => q._id);
     await session.save();
 
-    res.status(201).json({ session, questions: questionDocs });
+    // Don't send model answers to the frontend
+    const questionsForClient = questionDocs.map((q) => ({
+      _id: q._id,
+      text: q.text,
+      type: q.type,
+      order: q.order,
+    }));
+
+    res.status(201).json({ session, questions: questionsForClient });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to generate interview', error: err.message });
+    console.error('[generateInterview]', err.message);
+    res.status(500).json({ message: err.message || 'Failed to generate interview' });
   }
 };
 
 /**
- * GET /interview/:id — returns the session with its questions so the
- * InterviewRoom can fetch them after navigating to the page.
+ * GET /interview/:id
  */
 exports.getSession = async (req, res) => {
   try {
     const session = await InterviewSession.findById(req.params.id)
       .populate('questionIds');
     if (!session) return res.status(404).json({ message: 'Session not found' });
-    if (session.userId.toString() !== req.user.id && req.user.role === 'candidate') {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
-    res.json({ session, questions: session.questionIds });
+
+    // Don't send model answers to client
+    const questions = session.questionIds.map((q) => ({
+      _id: q._id,
+      text: q.text,
+      type: q.type,
+      order: q.order,
+    }));
+
+    res.json({ session, questions });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch session', error: err.message });
   }
@@ -106,9 +122,6 @@ exports.startSession = async (req, res) => {
   try {
     const session = await InterviewSession.findById(req.params.id);
     if (!session) return res.status(404).json({ message: 'Session not found' });
-    if (session.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: 'Not authorized' });
-    }
 
     session.status = 'in_progress';
     session.startedAt = new Date();
@@ -130,24 +143,33 @@ exports.submitResponse = async (req, res) => {
     } catch (_) {
       visualMetrics = {};
     }
+
+    // Parse movement metrics from frontend
+    let movementMetrics = {};
+    try {
+      movementMetrics = req.body.movementMetrics ? JSON.parse(req.body.movementMetrics) : {};
+    } catch (_) {
+      movementMetrics = {};
+    }
+
     let speechMetrics = {};
-    
+
     const session = await InterviewSession.findById(req.params.id);
     if (!session) return res.status(404).json({ message: 'Session not found' });
 
     let audioUrl = undefined;
     if (req.file) {
       audioUrl = `/uploads/${req.file.filename}`;
-      // 1. Transcribe audio using Whisper
+      // Transcribe audio using Whisper
       if (!transcript) {
-         try {
-           transcript = await transcribeAudio(req.file.path);
-         } catch (whisperErr) {
-           console.warn('[interview] Whisper transcription failed:', whisperErr.message);
-         }
+        try {
+          transcript = await transcribeAudio(req.file.path);
+        } catch (whisperErr) {
+          console.warn('[interview] Whisper transcription failed:', whisperErr.message);
+        }
       }
-      
-      // 2. Compute speech metrics
+
+      // Compute speech metrics
       const durationSec = req.body.duration ? parseFloat(req.body.duration) : 0;
       speechMetrics = analyzeSpeechMetrics(transcript, durationSec);
     }
@@ -162,6 +184,18 @@ exports.submitResponse = async (req, res) => {
     });
 
     session.responseIds.push(response._id);
+
+    // Accumulate integrity metrics
+    if (movementMetrics.tabSwitches) {
+      session.integrityMetrics.tabSwitchCount += movementMetrics.tabSwitches;
+    }
+    if (movementMetrics.faceOutOfFrame) {
+      session.integrityMetrics.faceOutOfFrameCount += movementMetrics.faceOutOfFrame;
+    }
+    if (movementMetrics.excessiveMovement) {
+      session.integrityMetrics.excessiveMovementCount += movementMetrics.excessiveMovement;
+    }
+
     await session.save();
 
     res.status(201).json({ response });
@@ -170,6 +204,10 @@ exports.submitResponse = async (req, res) => {
   }
 };
 
+/**
+ * POST /interview/:id/complete
+ * Computes all scores using real AI grading. No mock fallbacks.
+ */
 exports.completeSession = async (req, res) => {
   try {
     const session = await InterviewSession.findById(req.params.id)
@@ -180,24 +218,39 @@ exports.completeSession = async (req, res) => {
     const responses = session.responseIds;
     const questions = session.questionIds;
 
+    // Communication score from speech metrics
     const communicationScore = computeCommunicationScore(responses);
-    const confidenceScore = computeConfidenceScore(responses);
 
-    // LLM-graded technical + professionalism scoring
-    let technicalScore = 70;
-    let professionalismScore = 70;
+    // Confidence score from visual metrics + integrity/movement penalties
+    const confidenceScore = computeConfidenceScore(responses, session.integrityMetrics);
+
+    // AI-graded technical + professionalism scoring (compares against model answers)
+    let technicalScore = 0;
+    let professionalismScore = 0;
+    let perQuestionScores = [];
+
+    const questionsWithTranscripts = questions.map((q) => {
+      const matchingResponse = responses.find(
+        (r) => r.questionId.toString() === q._id.toString()
+      );
+      return {
+        question: q.text,
+        modelAnswer: q.modelAnswer || '',
+        transcript: matchingResponse?.transcript || '',
+      };
+    });
+
     try {
-      const questionsWithTranscripts = questions.map((q) => {
-        const matchingResponse = responses.find(
-          (r) => r.questionId.toString() === q._id.toString()
-        );
-        return { question: q.text, transcript: matchingResponse?.transcript || '' };
-      });
       const graded = await gradeTranscripts({ questionsWithTranscripts });
       technicalScore = graded.technicalScore;
       professionalismScore = graded.professionalismScore;
+      perQuestionScores = graded.perQuestion || [];
     } catch (gradeErr) {
-      console.warn('[interview] LLM grading failed, using defaults:', gradeErr.message);
+      console.error('[interview] AI grading failed:', gradeErr.message);
+      return res.status(500).json({
+        message: 'AI scoring failed. Please ensure your OpenAI API key is valid and has sufficient credits.',
+        error: gradeErr.message,
+      });
     }
 
     const overallScore = computeOverallScore({
@@ -207,14 +260,23 @@ exports.completeSession = async (req, res) => {
       professionalism: professionalismScore,
     });
 
+    // Generate specific feedback based on actual answers
     let feedback = { strengths: [], weaknesses: [], suggestions: [] };
     try {
       feedback = await generateFeedback({
         transcripts: responses.map((r) => r.transcript || ''),
         scores: { communicationScore, confidenceScore, technicalScore, professionalismScore, overallScore },
+        questionsWithTranscripts,
+        perQuestionScores,
       });
     } catch (aiErr) {
-      console.warn('[interview] feedback generation failed:', aiErr.message);
+      console.warn('[interview] Feedback generation failed:', aiErr.message);
+      // Feedback is supplementary — proceed with scores even if feedback fails
+      feedback = {
+        strengths: ['Scores computed from your answers'],
+        weaknesses: ['Detailed AI feedback unavailable — check API key'],
+        suggestions: ['Retry the interview for full feedback'],
+      };
     }
 
     const report = await ScoreReport.create({
@@ -229,31 +291,17 @@ exports.completeSession = async (req, res) => {
       strengths: feedback.strengths,
       weaknesses: feedback.weaknesses,
       suggestions: feedback.suggestions,
+      perQuestionScores,
+      integrityMetrics: session.integrityMetrics,
     });
 
     session.status = 'completed';
     session.completedAt = new Date();
     await session.save();
 
-    // Create notifications for the candidate
-    await createNotification({
-      userId: session.userId,
-      type: 'interview_complete',
-      title: 'Interview Completed',
-      message: `Your ${session.type} interview has been scored. Overall: ${Math.round(overallScore)} (${ratingFor(overallScore)})`,
-      link: `/report/${session._id}`,
-    });
-
-    await createNotification({
-      userId: session.userId,
-      type: 'report_ready',
-      title: 'Report Ready',
-      message: 'Your detailed interview analysis report is now available. Check your strengths, weaknesses, and improvement suggestions.',
-      link: `/report/${session._id}`,
-    });
-
     res.json({ session, report });
   } catch (err) {
+    console.error('[completeSession]', err);
     res.status(500).json({ message: 'Failed to complete session', error: err.message });
   }
 };
@@ -263,78 +311,12 @@ exports.getReport = async (req, res) => {
     const report = await ScoreReport.findOne({ sessionId: req.params.id });
     if (!report) return res.status(404).json({ message: 'Report not found' });
 
-    // Fetch session with populated responses so the report page can derive
-    // dominant emotion from visualMetrics.emotionScores
     const session = await InterviewSession.findById(req.params.id)
-      .populate('responseIds', 'visualMetrics speechMetrics transcript');
+      .populate('responseIds', 'visualMetrics speechMetrics transcript questionId')
+      .populate('questionIds', 'text type order field modelAnswer');
 
     res.json({ report, session });
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch report', error: err.message });
-  }
-};
-
-// ============ Interview Templates ============
-
-/**
- * POST /interview/template
- */
-exports.createTemplate = async (req, res) => {
-  try {
-    const { name, type, difficulty, domain, description, customQuestions, isPublic } = req.body;
-    if (!name || !type) {
-      return res.status(400).json({ message: 'name and type are required' });
-    }
-
-    const template = await InterviewTemplate.create({
-      createdBy: req.user.id,
-      name,
-      type,
-      difficulty: difficulty || 'medium',
-      domain: domain || 'general',
-      description: description || '',
-      customQuestions: customQuestions || [],
-      isPublic: isPublic || false,
-    });
-
-    res.status(201).json({ template });
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to create template', error: err.message });
-  }
-};
-
-/**
- * GET /interview/templates
- */
-exports.listTemplates = async (req, res) => {
-  try {
-    // Show public templates + templates created by the current user
-    const templates = await InterviewTemplate.find({
-      $or: [{ isPublic: true }, { createdBy: req.user.id }],
-    })
-      .populate('createdBy', 'name email')
-      .sort({ createdAt: -1 });
-
-    res.json({ templates });
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to list templates', error: err.message });
-  }
-};
-
-/**
- * DELETE /interview/template/:id
- */
-exports.deleteTemplate = async (req, res) => {
-  try {
-    const template = await InterviewTemplate.findOne({
-      _id: req.params.id,
-      createdBy: req.user.id,
-    });
-    if (!template) return res.status(404).json({ message: 'Template not found or not authorized' });
-
-    await InterviewTemplate.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Template deleted successfully' });
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to delete template', error: err.message });
   }
 };

@@ -7,8 +7,6 @@ const WEIGHTS = {
 
 /**
  * Pure function: takes four 0-100 sub-scores, returns the weighted overall score.
- * This has no side effects and no external dependencies — keep it that way so it's
- * trivially unit-testable.
  */
 function computeOverallScore({ communication, confidence, technical, professionalism }) {
   return (
@@ -28,40 +26,62 @@ function ratingFor(score) {
 }
 
 /**
- * Derives the Communication sub-score (0-100) from speech metrics collected
- * across a session's responses. Placeholder heuristic — refine once you have
- * real transcript/audio data to calibrate against.
+ * Derives the Communication sub-score (0-100) from speech metrics.
  */
 function computeCommunicationScore(responses) {
   if (!responses.length) return 0;
+
+  // Check if we have any real transcript data
+  const hasTranscripts = responses.some(r => r.transcript && r.transcript.trim().length > 0);
+  if (!hasTranscripts) return 10; // Minimal score if no audio was captured
+
   const avgFillerPenalty = responses.reduce((sum, r) => {
-    const fillerRatio = (r.speechMetrics?.fillerWordCount || 0) / 50; // rough normalization
+    const fillerRatio = (r.speechMetrics?.fillerWordCount || 0) / 50;
     return sum + Math.min(fillerRatio, 1);
   }, 0) / responses.length;
 
-  const avgGrammar = responses.reduce((sum, r) => sum + (r.speechMetrics?.grammarScore || 70), 0) / responses.length;
+  const avgGrammar = responses.reduce((sum, r) => sum + (r.speechMetrics?.grammarScore || 0), 0) / responses.length;
 
   const paceScore = responses.reduce((sum, r) => {
-    const wpm = r.speechMetrics?.paceWpm || 130;
-    const ideal = 130; // conversational ideal
+    const wpm = r.speechMetrics?.paceWpm || 0;
+    if (wpm === 0) return sum; // No audio duration data
+    const ideal = 130;
     const deviation = Math.abs(wpm - ideal) / ideal;
     return sum + Math.max(0, 100 - deviation * 100);
   }, 0) / responses.length;
 
-  const score = avgGrammar * 0.4 + paceScore * 0.3 + (1 - avgFillerPenalty) * 100 * 0.3;
+  // Factor in transcript word count (longer, more detailed answers score higher)
+  const avgWordCount = responses.reduce((sum, r) => {
+    const words = (r.transcript || '').split(/\s+/).filter(w => w.length > 0).length;
+    return sum + words;
+  }, 0) / responses.length;
+
+  const depthBonus = Math.min(20, avgWordCount / 5); // Up to 20 bonus points for detailed answers
+
+  const score = avgGrammar * 0.35 + paceScore * 0.25 + (1 - avgFillerPenalty) * 100 * 0.25 + depthBonus * 0.15;
   return Math.round(Math.min(100, Math.max(0, score)));
 }
 
 /**
- * Derives the Confidence sub-score (0-100) from visual metrics (eye contact,
- * engagement) collected across a session's responses.
+ * Derives the Confidence sub-score (0-100) from visual metrics and movement violations.
+ * Movement violations (tab switches, face out of frame, excessive movement) penalize confidence.
  */
-function computeConfidenceScore(responses) {
+function computeConfidenceScore(responses, integrityMetrics = {}) {
   if (!responses.length) return 0;
+
   const avgEyeContact = responses.reduce((sum, r) => sum + (r.visualMetrics?.eyeContactPct || 0), 0) / responses.length;
   const avgEngagement = responses.reduce((sum, r) => sum + (r.visualMetrics?.engagementScore || 0), 0) / responses.length;
-  const score = avgEyeContact * 0.5 + avgEngagement * 0.5;
-  return Math.round(Math.min(100, Math.max(0, score)));
+
+  let baseScore = avgEyeContact * 0.5 + avgEngagement * 0.5;
+
+  // Apply integrity/movement penalties
+  const tabPenalty = (integrityMetrics.tabSwitchCount || 0) * 5; // -5 per tab switch
+  const facePenalty = (integrityMetrics.faceOutOfFrameCount || 0) * 3; // -3 per face disappearance
+  const movementPenalty = (integrityMetrics.excessiveMovementCount || 0) * 2; // -2 per excessive movement
+
+  baseScore -= (tabPenalty + facePenalty + movementPenalty);
+
+  return Math.round(Math.min(100, Math.max(0, baseScore)));
 }
 
 module.exports = {

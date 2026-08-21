@@ -1,313 +1,114 @@
-# 🚀 SmartHire AI
+# 🤖 SmartHire AI
 
-> **AI-Powered Mock Interview & Candidate Assessment Platform**
+### AI-Powered Mock Interview & Candidate Assessment Platform
 
-SmartHire AI is an intelligent interview preparation platform developed as part of the **Infosys Springboard Virtual Internship 7.0**. It enables candidates to practice realistic AI-driven interviews, receive automated evaluations, analyze communication skills, and improve through personalized feedback.
-
-🔗 **Live Demo:** https://smarthireai.vercel.app/
-
-📂 **GitHub Repository:** https://github.com/aditya262006/SmartHireAI
+**SmartHire AI** is an advanced, 100% free AI-powered mock interview platform designed to simulate realistic technical and professional interview experiences. Built on a modern React/Node.js stack, it uses the **Groq API (Llama 3 & Whisper)** to generate tailored questions, transcribe audio, and strictly evaluate candidate answers without requiring any paid API credits.
 
 ---
 
-# ✨ Features
+## ✨ Key Features
 
-## 🎯 AI Mock Interviews
-- Role-based interview generation
-- HR, Technical, Behavioral & Aptitude interviews
-- Beginner, Intermediate & Advanced difficulty levels
-- AI-generated interview questions
-- 10-question interview workflow
-- 30-minute timed interviews
+### 1. 100% Anonymous & Frictionless
+No login screens, no JWTs, no friction. Candidates land on the platform and instantly start their interview setup. Sessions are securely tracked via local anonymous UUIDs.
 
----
+### 2. Dual Interview Modes
+- **Resume-Based:** Upload a PDF resume. The AI extracts your skills and dynamically generates questions tailored to your exact experience.
+- **Field-Based:** Choose from 24 specialized fields (e.g., React, Data Science, AWS, System Design) and select your difficulty level to get domain-specific questions.
 
-## 🎥 Realistic Interview Experience
+### 3. Pre-Interview System Checks
+Before entering the room, candidates pass through a mandatory system check that verifies webcam functionality, microphone levels, and browser recording compatibility.
 
-- Webcam & microphone integration
-- Speech-to-text response capture
-- Voice-based interview support
-- Coding interview environment
-- Text answer submission
-- Full-screen interview experience
-- Interview progress tracking
+### 4. Strict, Non-Mock AI Grading Engine
+We do not use placeholder scores. Every interview question is generated alongside an "Ideal Model Answer". When the interview concludes, the candidate's transcribed audio is strictly graded against the model answer for:
+- **Technical Accuracy** (0-100)
+- **Professionalism** (0-100)
+- Detailed, personalized feedback on what was missed and how to improve.
 
----
+### 5. Integrity & Proctoring
+- **Tab-Switch Detection:** Automatically detects and penalizes if the candidate navigates away from the interview tab.
+- **MediaPipe Face Tracking:** Tracks candidate head movements and presence. Looking away excessively or leaving the camera frame triggers warnings and penalizes the final Confidence score.
 
-## 🛡️ AI Proctoring
-
-- Tab-switch detection
-- Background noise monitoring
-- Interview session tracking
-- Camera & microphone validation
-- Secure interview workflow
+### 6. Premium UI/UX
+Built with Vite, TailwindCSS, and Framer Motion, featuring a sleek dark-mode aesthetic, glassmorphism, Google Fonts (Inter & Outfit), and interactive Recharts data visualization on the final report.
 
 ---
 
-## 📊 AI Candidate Assessment
+## 🏗️ System Architecture & Tech Stack
 
-Candidates receive evaluation based on:
+### Frontend
+- **React 18 & Vite** (Lightning fast HMR)
+- **Tailwind CSS** (Styling & Dark Mode)
+- **MediaPipe** (Face Mesh / Vision Tracking)
+- **Recharts** (Performance Radar Charts)
+- **Framer Motion** (Micro-animations)
 
-- 🗣️ Communication Skills
-- 😊 Confidence Analysis
-- 💻 Technical Knowledge
-- 👔 Professionalism
-- ⏱️ Time Management
-- 📈 Overall Performance Score
+### Backend
+- **Node.js & Express.js** (REST API)
+- **MongoDB & Mongoose** (Session & Result Storage)
+- **Multer & pdf-parse** (Resume Processing)
 
----
-
-## 📈 Performance Analytics
-
-- Overall Interview Score
-- AI-generated feedback
-- Strength analysis
-- Weakness detection
-- Improvement suggestions
-- Performance history
-- Candidate analytics dashboard
+### AI & Machine Learning
+- **Groq API Integration** (100% Free AI Engine)
+- **Llama 3 (70B/8B/Versatile)** (Question generation & strict answer grading)
+- **Whisper Large v3** (Lightning fast speech-to-text transcription)
 
 ---
 
-# 👨‍💻 Supported Interview Roles
+## ⚙️ Local Installation & Setup
 
-- Software Engineer
-- Full Stack Developer
-- Frontend Developer
-- Backend Developer
-- Python Developer
-- Java Developer
-- Data Scientist
-- Data Analyst
-- Machine Learning Engineer
-- Quality Analyst
+### 1. Prerequisites
+- [Node.js](https://nodejs.org/) (v18+)
+- [MongoDB](https://www.mongodb.com/try/download/community) (Local or Atlas)
+- A free API key from [Groq Console](https://console.groq.com)
 
----
-
-# 🏗️ Tech Stack
-
-## Frontend
-
-- React.js
-- JavaScript
-- HTML5
-- CSS3
-- Tailwind CSS
-- Vite
-
-## Backend
-
-- Node.js
-- Express.js
-- JWT Authentication
-- REST APIs
-
-## AI Technologies
-
-- OpenAI API
-- Speech Recognition API
-- AI Question Generation
-- Resume Parsing
-
-## Database
-
-- MongoDB
-
-## Deployment
-
-- Vercel
-- GitHub
-
----
-
-# 📁 Project Structure
-
-```
-SmartHireAI/
-│
-├── frontend/
-│   ├── components/
-│   ├── pages/
-│   ├── hooks/
-│   ├── services/
-│   └── assets/
-│
-├── backend/
-│   ├── controllers/
-│   ├── routes/
-│   ├── middleware/
-│   ├── models/
-│   ├── services/
-│   └── utils/
-│
-├── docs/
-├── screenshots/
-├── README.md
-└── SmartHire_AI_Blueprint.md
-```
-
----
-
-# 🚀 Current Features
-
-✅ JWT Authentication
-
-✅ Role-Based Access
-
-✅ Resume Upload
-
-✅ AI Skill Extraction
-
-✅ AI Interview Question Generation
-
-✅ Webcam & Microphone Support
-
-✅ Coding Interview
-
-✅ Speech Recognition
-
-✅ Interview Timer
-
-✅ AI Feedback Generation
-
-✅ Candidate Scoring Engine
-
-✅ Performance Analytics
-
----
-
-# 🔄 Upcoming Features
-
-- AI Resume Analyzer
-- Emotion Detection
-- Eye Contact Tracking
-- Whisper API Integration
-- DeepFace Integration
-- MediaPipe Face Mesh
-- Google OAuth
-- Email Notifications
-- Recruiter Dashboard
-- AI Hiring Assistant
-- Company-specific Interview Sets
-- Multi-language Support
-
----
-
-# ⚙️ Installation
-
-## Clone Repository
-
+### 2. Clone the Repository
 ```bash
 git clone https://github.com/aditya262006/SmartHireAI.git
-
 cd SmartHireAI
 ```
 
----
-
-## Backend
-
+### 3. Backend Setup
 ```bash
 cd backend
-
 npm install
-
+```
+Create a `.env` file in the `backend` directory:
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb://localhost:27017/smarthire
+GROQ_API_KEY=your_free_groq_api_key_here
+FRONTEND_URL=http://localhost:5173
+```
+Start the backend server:
+```bash
 npm run dev
 ```
 
----
-
-## Frontend
-
+### 4. Frontend Setup
+Open a new terminal window:
 ```bash
 cd frontend
-
 npm install
-
 npm run dev
 ```
+Navigate to `http://localhost:5173` in your browser. The platform will instantly load the interview setup screen!
 
 ---
 
-## Environment Variables
+## 📈 Scoring Methodology
 
-Create a `.env` file inside the backend directory.
-
-```env
-MONGO_URI=
-
-JWT_SECRET=
-
-OPENAI_API_KEY=
-
-PORT=5000
-```
+The overall candidate score is calculated using a weighted system:
+- **Communication (30%)**: Evaluated based on transcription clarity and pacing.
+- **Confidence (25%)**: Modulated by the Integrity Engine (face tracking, tab switching).
+- **Technical (30%)**: Evaluated by Llama 3 comparing the transcript to the model answer.
+- **Professionalism (15%)**: Evaluated by Llama 3 based on structure and articulation.
 
 ---
 
-# 🧪 Testing
-
-```bash
-cd backend
-
-npm test
-```
+## 🛡️ Future Roadmap (Deployment)
+- Migration from local `/uploads` storage to AWS S3 / Cloudinary for production media hosting.
+- Serverless deployment configuration.
 
 ---
-
-# 📷 Screenshots
-
-### 🏠 Home Page
-
-<img width="100%" src="screenshots/home.png">
-
----
-
-### 🎤 AI Interview
-
-<img width="100%" src="screenshots/interview.png">
-
----
-
-### 💻 Coding Interview
-
-<img width="100%" src="screenshots/coding.png">
-
----
-
-### 📊 AI Assessment
-
-<img width="100%" src="screenshots/report.png">
-
----
-
-# 🎯 Project Highlights
-
-- 🤖 AI-powered mock interview platform
-- 🎤 Speech-enabled interview system
-- 💻 Coding assessment support
-- 📊 Automated candidate evaluation
-- 📈 Personalized AI feedback
-- 🔐 Secure interview environment
-- 📱 Responsive modern UI
-- ⚡ Fast and lightweight architecture
-
----
-
-# 👨‍💻 Author
-
-**Aditya Gupta**
-
-B.Tech Computer Science Engineering (NIET)
-
-🔗 GitHub: https://github.com/aditya262006
-
-💼 LinkedIn: https://linkedin.com/in/aditya262006
-
----
-
-# ⭐ Support
-
-If you found this project helpful, consider giving it a ⭐ on GitHub.
-
-It helps others discover the project and motivates future development.
+*Built with ❤️ for the future of AI interviewing.*

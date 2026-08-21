@@ -2,8 +2,15 @@ const mongoose = require('mongoose');
 
 const InterviewSessionSchema = new mongoose.Schema(
   {
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    userId: { type: String, required: true }, // Can be ObjectId or anonymous UUID
     resumeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Resume' },
+    mode: {
+      type: String,
+      enum: ['resume', 'field'],
+      required: true,
+      default: 'field',
+    },
+    field: { type: String, default: '' }, // e.g. "React", "Python", "Data Science"
     type: {
       type: String,
       enum: ['hr', 'technical', 'behavioral', 'aptitude'],
@@ -20,6 +27,12 @@ const InterviewSessionSchema = new mongoose.Schema(
     completedAt: { type: Date },
     questionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Question' }],
     responseIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Response' }],
+    // Movement/integrity metrics aggregated from frontend
+    integrityMetrics: {
+      tabSwitchCount: { type: Number, default: 0 },
+      faceOutOfFrameCount: { type: Number, default: 0 },
+      excessiveMovementCount: { type: Number, default: 0 },
+    },
   },
   { timestamps: true }
 );

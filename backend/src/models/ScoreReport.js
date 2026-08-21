@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const ScoreReportSchema = new mongoose.Schema(
   {
     sessionId: { type: mongoose.Schema.Types.ObjectId, ref: 'InterviewSession', required: true },
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    userId: { type: String, required: true },
     communicationScore: { type: Number, required: true },
     confidenceScore: { type: Number, required: true },
     technicalScore: { type: Number, required: true },
@@ -17,6 +17,19 @@ const ScoreReportSchema = new mongoose.Schema(
     strengths: [{ type: String }],
     weaknesses: [{ type: String }],
     suggestions: [{ type: String }],
+    perQuestionScores: [
+      {
+        questionNumber: { type: Number },
+        technicalScore: { type: Number },
+        professionalismScore: { type: Number },
+        feedback: { type: String },
+      }
+    ],
+    integrityMetrics: {
+      tabSwitchCount: { type: Number, default: 0 },
+      faceOutOfFrameCount: { type: Number, default: 0 },
+      excessiveMovementCount: { type: Number, default: 0 },
+    },
   },
   { timestamps: true }
 );
