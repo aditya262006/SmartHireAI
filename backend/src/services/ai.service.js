@@ -66,7 +66,7 @@ Resume text:
 """${rawText}"""`;
 
   const completion = await getClient().chat.completions.create({
-    model: 'llama-3.1-8b-instant',
+    model: 'openai/gpt-oss-120b',
     messages: [{ role: 'user', content: prompt }],
     response_format: { type: 'json_object' },
     temperature: 0.2,
@@ -135,7 +135,7 @@ Return ONLY valid JSON (no markdown, no explanation) with this exact shape:
 }`;
 
   const completion = await getClient().chat.completions.create({
-    model: 'llama-3.1-8b-instant',
+    model: 'openai/gpt-oss-120b',
     messages: [{ role: 'user', content: prompt }],
     response_format: { type: 'json_object' },
     temperature: 0.7,
@@ -203,7 +203,7 @@ Interview Q&A with Model Answers:
 ${formatted}`;
 
   const completion = await getClient().chat.completions.create({
-    model: 'llama-3.1-8b-instant',
+    model: 'openai/gpt-oss-120b',
     messages: [{ role: 'user', content: prompt }],
     response_format: { type: 'json_object' },
     temperature: 0.2, // Low temperature for consistent, accurate grading
@@ -259,7 +259,7 @@ Return ONLY valid JSON with this shape:
 }`;
 
   const completion = await getClient().chat.completions.create({
-    model: 'llama-3.1-8b-instant',
+    model: 'openai/gpt-oss-120b',
     messages: [{ role: 'user', content: prompt }],
     response_format: { type: 'json_object' },
     temperature: 0.4,
